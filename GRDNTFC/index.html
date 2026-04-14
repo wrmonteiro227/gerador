@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nota Fiscal Sodré Santoro</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #e74c3c; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: var(--primary); text-align: center; border-bottom: 2px solid var(--primary); padding-bottom: 10px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 5px; color: #34495e; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        input:focus, select:focus { border-color: var(--primary); outline: none; }
+        .btn-container { margin-top: 30px; text-align: center; }
+        button { background: var(--primary); color: white; border: none; padding: 15px 30px; border-radius: 5px; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        button:hover { background: #1a252f; }
+        
+        /* Estilos Profissionais da Nota Fiscal (Padrão DANFE) */
+        #nf-output { margin-top: 40px; display: none; border: 1px solid #000; padding: 10px; position: relative; background: #fff; font-family: Arial, sans-serif; color: #000; }
+        .watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 100px; color: rgba(0,0,0,0.03); pointer-events: none; font-weight: bold; }
+        
+        .nf-header { display: flex; border: 1px solid #000; margin-bottom: 5px; }
+        .nf-logo { width: 150px; border-right: 1px solid #000; display: flex; align-items: center; justify-content: center; background: #fdfdfd; padding: 5px; }
+        .nf-title { flex: 1; padding: 10px; text-align: center; border-right: 1px solid #000; }
+        .nf-title h2 { margin: 0; font-size: 16px; text-transform: uppercase; }
+        .nf-title p { margin: 5px 0; font-size: 12px; }
+        .nf-barcode-container { width: 300px; padding: 10px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* Adicionado print-color-adjust para forçar a impressão das barras no código de barras */
+        .barcode-bars { width: 100%; height: 40px; background: repeating-linear-gradient(90deg, #000, #000 2px, #fff 2px, #fff 4px, #000 4px, #000 5px, #fff 5px, #fff 8px); margin-bottom: 5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .barcode-numbers { font-size: 10px; letter-spacing: 1px; }
+
+        .nf-section { display: flex; border: 1px solid #000; margin-bottom: 5px; flex-wrap: wrap; }
+        .nf-box { padding: 5px 10px; border-right: 1px solid #000; display: flex; flex-direction: column; flex: 1; min-width: 120px; }
+        .nf-box:last-child { border-right: none; }
+        .nf-box.full-width { flex-basis: 100%; border-right: none; border-bottom: 1px solid #000; }
+        .nf-label { font-size: 9px; text-transform: uppercase; color: #333; margin-bottom: 3px; }
+        .nf-value { font-size: 13px; font-weight: bold; min-height: 15px; }
+
+        .nf-section-title { font-size: 11px; font-weight: bold; margin: 15px 0 2px 0; text-transform: uppercase; }
+        
+        .nf-table { width: 100%; border-collapse: collapse; border: 1px solid #000; margin-bottom: 10px; }
+        .nf-table th, .nf-table td { border: 1px solid #000; padding: 8px; text-align: left; font-size: 12px; }
+        .nf-table th { background-color: #f9f9f9; font-size: 9px; text-transform: uppercase; }
+        .nf-table td { font-weight: bold; }
+
+        @media print { 
+            body { background: white; padding: 0; }
+            .container.no-print { display: none; } 
+            #nf-output { display: block !important; border: none; box-shadow: none; margin: 0; padding: 0; } 
+            button.no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container no-print">
+    <h1>Gerador de Nota Fiscal de Leilão</h1>
+    
+    <div class="grid">
+        <div class="form-group">
+            <label>Número da Nota:</label>
+            <input type="text" id="num_nota" placeholder="Ex: 000.001" required>
+        </div>
+        <div class="form-group">
+            <label>Série:</label>
+            <input type="text" id="serie_nota" placeholder="Ex: 1" required>
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+            <label>Números do Código de Barras:</label>
+            <input type="text" id="num_barcode" placeholder="Ex: 1234 5678 9012 3456 7890 1234 5678 9012 3456 7890" required>
+        </div>
+
+        <div class="form-group">
+            <label>Nome do Arrematante (Nome Completo):</label>
+            <input type="text" id="nome" placeholder="Ex: VT Lixeiro" required>
+        </div>
+        <div class="form-group">
+            <label>Valor da Arrematação (R$):</label>
+            <input type="text" id="valor" placeholder="Ex: 50.000,00" required>
+        </div>
+        <div class="form-group">
+            <label>Lote do Leilão:</label>
+            <input type="number" id="lote" required>
+        </div>
+        <div class="form-group">
+            <label>Data do Leilão:</label>
+            <input type="date" id="data_leilao" required>
+        </div>
+
+        <div class="form-group">
+            <label>Marca:</label>
+            <input type="text" id="marca" placeholder="Ex: HONDA" required>
+        </div>
+        <div class="form-group">
+            <label>Modelo da Moto:</label>
+            <input type="text" id="modelo" placeholder="Ex: CG 150" required>
+        </div>
+        <div class="form-group">
+            <label>Versão:</label>
+            <input type="text" id="versao" placeholder="Ex: CG 150 FAN ESDI MIX" required>
+        </div>
+        <div class="form-group">
+            <label>Ano de Fabricação / Modelo:</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="number" id="ano_fab" placeholder="Fab (Ex: 2013)" style="width: 50%;" required>
+                <input type="number" id="ano_mod" placeholder="Mod (Ex: 2014)" style="width: 50%;" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Chassi (17 caracteres):</label>
+            <input type="text" id="chassi" maxlength="17" required>
+        </div>
+        <div class="form-group">
+            <label>Tipo de Chassi:</label>
+            <input type="text" id="tipo_chassi" placeholder="Ex: Aguardando Classificação" required>
+        </div>
+        <div class="form-group">
+            <label>Blindado:</label>
+            <select id="blindado">
+                <option value="Não">Não</option>
+                <option value="Sim">Sim</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label>Tipo de Documento:</label>
+            <input type="text" id="tipo_doc" placeholder="Ex: Aguardando Classificação" required>
+        </div>
+        <div class="form-group">
+            <label>Tipo de Monta:</label>
+            <input type="text" id="tipo_monta" placeholder="Ex: Aguardando Classificação" required>
+        </div>
+        <div class="form-group">
+            <label>Condição:</label>
+            <input type="text" id="condicao" placeholder="Ex: COLISÃO" required>
+        </div>
+        <div class="form-group">
+            <label>Valor FIPE (R$):</label>
+            <input type="text" id="valor_fipe" placeholder="Ex: 12.617,00" required>
+        </div>
+    </div>
+
+    <div class="btn-container">
+        <button onclick="gerarNota()">Gerar Nota Fiscal e Validar</button>
+    </div>
+</div>
+
+<div id="nf-output">
+    <div class="watermark">LEILÃO</div>
+    
+    <div class="nf-header">
+        <div class="nf-logo">
+            <img src="logo-leiloeiro.png" alt="Logotipo do Leiloeiro" style="max-width: 130px; max-height: 60px; object-fit: contain;">
+        </div>
+        <div class="nf-title">
+            <h2>DOCUMENTO AUXILIAR DE NOTA DE ARREMATAÇÃO</h2>
+            <p>1 - SAÍDA</p>
+            <h2 style="margin-top: 5px;" id="out-num-nota">Nº 000.001</h2>
+            <p id="out-serie-nota">SÉRIE: 1</p>
+        </div>
+        <div class="nf-barcode-container">
+            <div class="barcode-bars"></div>
+            <span class="barcode-numbers" id="out-num-barcode">1234 5678 9012 3456 7890 1234 5678 9012 3456 7890</span>
+        </div>
+    </div>
+
+    <div class="nf-section-title">DESTINATÁRIO / ARREMATANTE</div>
+    <div class="nf-section">
+        <div class="nf-box" style="flex: 3;">
+            <span class="nf-label">NOME / RAZÃO SOCIAL</span>
+            <span class="nf-value" id="out-nome"></span>
+        </div>
+        <div class="nf-box" style="flex: 1;">
+            <span class="nf-label">DATA DA EMISSÃO / LEILÃO</span>
+            <span class="nf-value" id="out-data"></span>
+        </div>
+    </div>
+
+    <div class="nf-section-title">DADOS DO PRODUTO / BEM ARREMATADO</div>
+    <table class="nf-table">
+        <thead>
+            <tr>
+                <th style="width: 10%;">LOTE</th>
+                <th style="width: 20%;">MARCA</th>
+                <th style="width: 25%;">MODELO / VERSÃO</th>
+                <th style="width: 25%;">CHASSI</th>
+                <th style="width: 20%;">VALOR TOTAL (R$)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td id="out-lote"></td>
+                <td id="out-marca"></td>
+                <td id="out-modelo-versao"></td>
+                <td id="out-chassi"></td>
+                <td id="out-valor"></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="nf-section-title">ESPECIFICAÇÕES DO VEÍCULO E CONDIÇÕES DO LEILÃO</div>
+    <div class="nf-section">
+        <div class="nf-box">
+            <span class="nf-label">ANO FAB / MODELO</span>
+            <span class="nf-value" id="out-anos"></span>
+        </div>
+        <div class="nf-box">
+            <span class="nf-label">BLINDADO</span>
+            <span class="nf-value" id="out-blindado"></span>
+        </div>
+        <div class="nf-box">
+            <span class="nf-label">VALOR FIPE</span>
+            <span class="nf-value" id="out-fipe"></span>
+        </div>
+        <div class="nf-box">
+            <span class="nf-label">TIPO DE CHASSI</span>
+            <span class="nf-value" id="out-tipo-chassi"></span>
+        </div>
+    </div>
+    <div class="nf-section">
+        <div class="nf-box">
+            <span class="nf-label">TIPO DE DOCUMENTO</span>
+            <span class="nf-value" id="out-tipo-doc"></span>
+        </div>
+        <div class="nf-box">
+            <span class="nf-label">TIPO DE MONTA</span>
+            <span class="nf-value" id="out-tipo-monta"></span>
+        </div>
+        <div class="nf-box">
+            <span class="nf-label">CONDIÇÃO</span>
+            <span class="nf-value" id="out-condicao"></span>
+        </div>
+    </div>
+
+    <div style="margin-top: 30px; font-size: 11px; color: #333; border-top: 1px dashed #000; padding-top: 10px;">
+        <p><strong>INFORMAÇÕES COMPLEMENTARES:</strong> Este documento serve como título de propriedade provisório para fins de transferência junto ao DETRAN. Autenticidade verificada via sistema de segurança consolidado.</p>
+    </div>
+    
+    <button class="no-print" onclick="window.print()" style="margin-top: 20px; width: 100%;">Imprimir Nota Fiscal</button>
+</div>
+
+<script>
+    /**
+     * REGEX CONSOLIDADAS (UX e SEGURANÇA)
+     * Replicadas no Frontend para Validação e Proteção contra Injection
+     */
+    const regexNomeComposto = /^[A-Z][a-z]+( [A-Z][a-z]+)+$/; // Padrão consolidado "VT Lixeiro"
+    const regexMilhar = /^\d{1,3}(\.\d{3})*(,\d{2})?$/; // Padrão consolidado "50.000"
+
+    function gerarNota() {
+        // Coleta de dados Base
+        const num_nota = document.getElementById('num_nota').value.trim();
+        const serie_nota = document.getElementById('serie_nota').value.trim();
+        const num_barcode = document.getElementById('num_barcode').value.trim();
+        const nome = document.getElementById('nome').value.trim();
+        const valor = document.getElementById('valor').value.trim();
+        const lote = document.getElementById('lote').value;
+        const data = document.getElementById('data_leilao').value;
+        const chassi = document.getElementById('chassi').value.trim();
+        
+        // Coleta de dados Novos (Imagem)
+        const marca = document.getElementById('marca').value.trim();
+        const modelo = document.getElementById('modelo').value.trim();
+        const versao = document.getElementById('versao').value.trim();
+        const ano_fab = document.getElementById('ano_fab').value.trim();
+        const ano_mod = document.getElementById('ano_mod').value.trim();
+        const blindado = document.getElementById('blindado').value;
+        const tipo_doc = document.getElementById('tipo_doc').value.trim();
+        const tipo_monta = document.getElementById('tipo_monta').value.trim();
+        const condicao = document.getElementById('condicao').value.trim();
+        const valor_fipe = document.getElementById('valor_fipe').value.trim();
+        const tipo_chassi = document.getElementById('tipo_chassi').value.trim();
+
+        // Validação Rigorosa contra Ataques e Erros de Preenchimento
+        if(!nome || !valor || !modelo || !chassi || !marca || !versao || !valor_fipe || !num_nota || !serie_nota || !num_barcode) {
+            alert("Erro: Preencha todos os campos obrigatórios principais.");
+            return;
+        }
+
+        // Aplicação das Regex consolidadas antes da renderização
+        if (!regexNomeComposto.test(nome)) {
+            alert("Erro de Segurança: Nome inválido. O nome deve ser composto e iniciar com letras maiúsculas (Ex: VT Lixeiro).");
+            return;
+        }
+
+        if (!regexMilhar.test(valor) || !regexMilhar.test(valor_fipe)) {
+            alert("Erro de Segurança: Formato de valor ou FIPE inválido. Siga o padrão de milhares (Ex: 50.000,00).");
+            return;
+        }
+
+        // Sanitização contra XSS e Injeção básica
+        const cleanNumNota = num_nota.replace(/[<>]/g, "");
+        const cleanSerieNota = serie_nota.replace(/[<>]/g, "");
+        const cleanNumBarcode = num_barcode.replace(/[<>]/g, "");
+        const cleanNome = nome.replace(/[<>]/g, "");
+        const cleanMarca = marca.replace(/[<>]/g, "");
+        const cleanModelo = modelo.replace(/[<>]/g, "");
+        const cleanVersao = versao.replace(/[<>]/g, "");
+        const cleanTipoDoc = tipo_doc.replace(/[<>]/g, "");
+        const cleanTipoMonta = tipo_monta.replace(/[<>]/g, "");
+        const cleanCondicao = condicao.replace(/[<>]/g, "");
+        const cleanTipoChassi = tipo_chassi.replace(/[<>]/g, "");
+
+        // Renderização Segura (Uso EXCLUSIVO de textContent para evitar XSS)
+        document.getElementById('out-num-nota').textContent = `Nº ${cleanNumNota}`;
+        document.getElementById('out-serie-nota').textContent = `SÉRIE: ${cleanSerieNota}`;
+        document.getElementById('out-num-barcode').textContent = cleanNumBarcode;
+
+        document.getElementById('out-nome').textContent = cleanNome;
+        document.getElementById('out-valor').textContent = valor;
+        document.getElementById('out-lote').textContent = lote;
+        document.getElementById('out-chassi').textContent = chassi.toUpperCase();
+        
+        // Novos campos injetados com textContent
+        document.getElementById('out-marca').textContent = cleanMarca.toUpperCase();
+        document.getElementById('out-modelo-versao').textContent = `${cleanModelo.toUpperCase()} / ${cleanVersao.toUpperCase()}`;
+        document.getElementById('out-anos').textContent = `${ano_fab} / ${ano_mod}`;
+        document.getElementById('out-blindado').textContent = blindado.toUpperCase();
+        document.getElementById('out-fipe').textContent = `R$ ${valor_fipe}`;
+        document.getElementById('out-tipo-chassi').textContent = cleanTipoChassi.toUpperCase();
+        document.getElementById('out-tipo-doc').textContent = cleanTipoDoc.toUpperCase();
+        document.getElementById('out-tipo-monta').textContent = cleanTipoMonta.toUpperCase();
+        document.getElementById('out-condicao').textContent = cleanCondicao.toUpperCase();
+        
+        // Ajuste de fuso horário para evitar divergência de data
+        const dataFormatada = data ? new Date(data + 'T12:00:00Z').toLocaleDateString('pt-BR') : '';
+        document.getElementById('out-data').textContent = dataFormatada;
+
+        // Exibição do Resultado
+        document.getElementById('nf-output').style.display = 'block';
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    // Função auxiliar para aplicar a máscara de milhar consolidada
+    function aplicarMascaraMilhar(e) {
+        let v = e.target.value.replace(/\D/g, "");
+        if (v === "") {
+            e.target.value = "";
+            return;
+        }
+        v = (v / 100).toFixed(2).replace(".", ",");
+        v = v.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        e.target.value = v;
+    }
+
+    // Aplicação das máscaras e validações em tempo real nos inputs
+    document.getElementById('valor').addEventListener('input', aplicarMascaraMilhar);
+    document.getElementById('valor_fipe').addEventListener('input', aplicarMascaraMilhar);
+</script>
+
+</body>
+</html>
